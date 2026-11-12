@@ -677,14 +677,14 @@ function WeekBannerSegment({
         onEventClick?.(ev)
       }}
       className={`flex items-stretch overflow-hidden flex-shrink-0 cursor-pointer hover:brightness-95 active:brightness-90 transition-[filter] ${roundedClass}`}
-      style={{ backgroundColor: `${color}2b` }}
+      style={{ backgroundColor: `${color}40` }}
       title={ev.title}
     >
       {isRealStart && (
-        <div className="w-1 flex-shrink-0 rounded-l" style={{ backgroundColor: color }} />
+        <div className="w-1.5 flex-shrink-0 rounded-l" style={{ backgroundColor: color }} />
       )}
       <div className="flex items-center px-1.5 py-1 min-w-0 flex-1">
-        <span className="truncate text-[13.5px] font-bold leading-snug" style={{ color: textColor }}>
+        <span className="line-clamp-2 break-words text-[13.5px] font-bold leading-snug" style={{ color: textColor }}>
           {showTitle ? ev.title : '\u00A0'}
         </span>
       </div>

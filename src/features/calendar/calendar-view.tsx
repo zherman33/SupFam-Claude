@@ -484,6 +484,27 @@ export function CalendarView({
             ))}
           </div>
 
+          {/* ── Color legend: which color belongs to which calendar ── */}
+          {(connectedCalendars ?? []).filter(c => c.is_visible).length > 0 && (
+            <div className="flex-shrink-0 flex items-center gap-3 overflow-x-auto no-scrollbar px-1 pb-1 pt-0.5">
+              {(connectedCalendars ?? [])
+                .filter(c => c.is_visible)
+                .map(c => (
+                  <span
+                    key={c.id}
+                    className="flex flex-shrink-0 items-center gap-1 text-[11px] font-medium text-brown-700/60 whitespace-nowrap"
+                    title={`${c.calendar_name ?? c.calendar_id}${c.account_email ? ` — ${c.account_email}` : ''}`}
+                  >
+                    <span
+                      className="h-2.5 w-2.5 rounded-sm flex-shrink-0"
+                      style={{ backgroundColor: c.color ?? '#C4714F' }}
+                    />
+                    {c.calendar_name ?? c.calendar_id}
+                  </span>
+                ))}
+            </div>
+          )}
+
           {/* ── Scroll container ── */}
           {/*
             Each "page" is rowsPerPage rows tall = 100% of the container.
@@ -518,6 +539,7 @@ export function CalendarView({
                   <WeekRow
                     key={wi}
                     week={week}
+                    today={today}
                     isSnapPoint={snapRows.has(wi)}
                     mode={mode}
                     eventsByDate={eventsByDate}
@@ -554,6 +576,7 @@ type Pill = { type: 'event'; ev: CalendarEvent } | { type: 'task'; task: Task }
 
 interface WeekRowProps {
   week: Date[]
+  today: Date
   isSnapPoint: boolean
   mode: CalendarMode
   eventsByDate: Map<string, CalendarEvent[]>
@@ -568,6 +591,7 @@ interface WeekRowProps {
 
 const WeekRow = memo(function WeekRow({
   week,
+  today,
   isSnapPoint,
   mode,
   eventsByDate,
@@ -648,6 +672,7 @@ const WeekRow = memo(function WeekRow({
         <DayCell
           key={weekDateKeys[dayIdx]}
           day={day}
+          today={today}
           dateKey={weekDateKeys[dayIdx]}
           dayIdx={dayIdx}
           mode={mode}
@@ -671,6 +696,7 @@ const WeekRow = memo(function WeekRow({
 
 interface DayCellProps {
   day: Date
+  today: Date
   dateKey: string
   dayIdx: number
   mode: CalendarMode
@@ -690,6 +716,7 @@ interface DayCellProps {
 
 const DayCell = memo(function DayCell({
   day,
+  today,
   dateKey: key,
   dayIdx,
   mode,
@@ -736,16 +763,59 @@ const DayCell = memo(function DayCell({
   const lastOccupiedSlot = dayBannerSlots.map(ev => ev !== null).lastIndexOf(true)
   const renderedBannerSlots = dayBannerSlots.slice(0, lastOccupiedSlot + 1)
 
+  // ── Readability: past / next / duplicates ──────────────────────────────
+  // `today` only changes when the calendar date changes, so this stays
+  // memo-friendly while still dimming this morning's events on first load.
+  const [expanded, setExpanded] = useState(false)
+  const now = new Date()
+  const dayStart = new Date(day.getFullYear(), day.getMonth(), day.getDate())
+  const todayStart = new Date(today.getFullYear(), today.getMonth(), today.getDate())
+  const isPastDay = dayStart.getTime() < todayStart.getTime()
+  const eventEnd = (ev: CalendarEvent) => new Date(ev.end_at ?? ev.start_at).getTime()
+  const eventStart = (ev: CalendarEvent) => new Date(ev.start_at).getTime()
+  const isEventPast = (ev: CalendarEvent) =>
+    isPastDay || (isCurrentDay && eventEnd(ev) <= now.getTime())
+  // Next upcoming event today: the earliest one that hasn't ended yet.
+  const nextEventId = isCurrentDay
+    ? singleDayEvents
+        .filter(ev => eventEnd(ev) > now.getTime())
+        .sort((a, b) => eventStart(a) - eventStart(b))[0]?.id ?? null
+    : null
+  // Same-day duplicates: two events with the same normalized title on one
+  // day (e.g. a birthday imported from two calendars) get a ⚠ flag.
+  const normTitle = (t: string) => t.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
+  const titleCounts = new Map<string, number>()
+  for (const ev of dayEvents) {
+    const k = normTitle(ev.title)
+    titleCounts.set(k, (titleCounts.get(k) ?? 0) + 1)
+  }
+  const isDuplicate = (ev: CalendarEvent) => (titleCounts.get(normTitle(ev.title)) ?? 0) > 1
+
+  // Overflow: cap the pills shown per cell so a busy day never hides
+  // events silently — "+N more" expands the day in place.
+  const maxVisible = mode === 'month' ? 3 : 4
+  const allPills: Pill[] = [
+    ...personalPills,
+    ...ambientPills.map(p => ({ type: 'event' as const, ev: p.ev })),
+  ]
+  const hiddenCount = allPills.length - maxVisible
+  const visiblePills = expanded || hiddenCount <= 0 ? allPills : allPills.slice(0, maxVisible)
+
   return (
     <div
       className={`relative flex flex-col border-r border-sand-100 last:border-r-0 overflow-hidden min-h-0 cursor-pointer
         ${isPaper ? 'bg-white' : isWeekend && !isCurrentDay ? 'bg-[#faf8f5]' : 'bg-white'}
-        ${!isPaper && isCurrentDay ? (mode === 'month' ? 'bg-terracotta-500/[0.05]' : 'bg-terracotta-500/[0.07]') : ''}
+        ${!isPaper && isCurrentDay ? 'bg-terracotta-500/[0.12] ring-1 ring-inset ring-terracotta-500/40' : ''}
       `}
       onClick={handleClick}
     >
-      <div className={`flex flex-col h-full ${mode === 'month' ? 'p-1.5 gap-px' : 'p-2 gap-1'}`}>
+      <div className={`flex flex-col h-full ${mode === 'month' ? 'p-1.5 gap-px' : 'p-1.5 gap-0.5'}`}>
         <div className={`flex-shrink-0 mb-0.5 flex items-center gap-1.5 ${isPaper ? 'justify-end' : ''}`}>
+          {isCurrentDay && !isPaper && mode !== 'month' && (
+            <span className="text-[0.625rem] font-bold uppercase tracking-wider text-terracotta-500">
+              Today
+            </span>
+          )}
           {isPaper ? (
             <span className={`inline-flex items-center justify-center leading-none text-brown-800 ${
               isCurrentDay ? 'rounded-full border-2 border-brown-800 h-7 w-7 text-base' : 'text-base'
@@ -768,7 +838,7 @@ const DayCell = memo(function DayCell({
             </span>
           )}
         </div>
-        <div className={`flex flex-col flex-1 min-h-0 ${mode === 'month' ? 'gap-px' : 'gap-1'}`}>
+        <div className={`flex flex-col flex-1 min-h-0 ${mode === 'month' ? 'gap-px' : 'gap-0.5'}`}>
           {renderedBannerSlots.map((ev, slotIdx) => {
             if (!ev) {
               return <MemoBannerSpacer key={`spacer-${slotIdx}-${key}`} mode={mode} />
@@ -790,10 +860,12 @@ const DayCell = memo(function DayCell({
                 isStart={isRealStart}
                 isEnd={isRealEnd}
                 showTitle={showTitle}
+                isPast={isEventPast(ev)}
+                isDuplicate={isDuplicate(ev)}
               />
             )
           })}
-          {personalPills.map((pill) => pill.type === 'event'
+          {visiblePills.map((pill) => pill.type === 'event'
             ? <MemoEventPill
                 key={`${pill.ev.id}-${key}`}
                 ev={pill.ev}
@@ -801,6 +873,9 @@ const DayCell = memo(function DayCell({
                 colorRules={colorRules}
                 calColor={calColorMap.get(pill.ev.source_calendar_id)}
                 onSelect={onEventClick}
+                isPast={isEventPast(pill.ev)}
+                isNext={pill.ev.id === nextEventId}
+                isDuplicate={isDuplicate(pill.ev)}
               />
             : <MemoTaskPill
                 key={pill.task.id}
@@ -809,19 +884,14 @@ const DayCell = memo(function DayCell({
                 onSelect={onSelectTask}
               />
           )}
-          {ambientPills.length > 0 && (
-            <>
-              {ambientPills.map((pill) => (
-                <MemoEventPill
-                  key={`${pill.ev.id}-${key}`}
-                  ev={pill.ev}
-                  mode={mode}
-                  colorRules={colorRules}
-                  calColor={calColorMap.get(pill.ev.source_calendar_id)}
-                  onSelect={onEventClick}
-                />
-              ))}
-            </>
+          {hiddenCount > 0 && (
+            <button
+              type="button"
+              onClick={e => { e.stopPropagation(); setExpanded(!expanded) }}
+              className="flex-shrink-0 self-start rounded px-1.5 py-0.5 text-[0.75rem] font-bold text-terracotta-600 hover:bg-terracotta-500/10 active:bg-terracotta-500/20 transition-colors"
+            >
+              {expanded ? 'Show less' : `+${hiddenCount} more`}
+            </button>
           )}
         </div>
       </div>
@@ -909,7 +979,7 @@ function GroupTogglePill({
         style={{ backgroundColor: color }}
       />
       <span className="truncate max-w-[120px]">
-        {group.name} · {group.calendars.length}
+        {group.name} · {group.calendars.length} {group.calendars.length === 1 ? 'calendar' : 'calendars'}
       </span>
     </button>
   )
@@ -959,6 +1029,21 @@ function smartTitleCase(s: string): string {
     .join('')
 }
 
+// Titles that arrived ALL-CAPS ("ROME'S BIRTHDAY") get normalized to title
+// case so all-day events don't shout. Short words (NY, US) are left alone.
+function normalizeAllCaps(s: string): string {
+  if (!s || s !== s.toUpperCase()) return s
+  return s
+    .split(/(\s+)/)
+    .map(word => {
+      const letters = word.replace(/[^A-Za-z]/g, '')
+      if (letters.length <= 2) return word
+      const lower = word.toLowerCase()
+      return lower.charAt(0).toUpperCase() + lower.slice(1)
+    })
+    .join('')
+}
+
 function EventPill({
   ev,
   mode = 'month',
@@ -969,6 +1054,9 @@ function EventPill({
   isStart = true,
   isEnd = true,
   showTitle = true,
+  isPast = false,
+  isNext = false,
+  isDuplicate = false,
 }: {
   ev: CalendarEvent
   mode?: CalendarMode
@@ -979,6 +1067,9 @@ function EventPill({
   isStart?: boolean
   isEnd?: boolean
   showTitle?: boolean
+  isPast?: boolean
+  isNext?: boolean
+  isDuplicate?: boolean
 }) {
   // Color rule overrides take priority over connected calendar color, which takes priority over event color
   const ruleColor = applyColorRules(ev.title, colorRules)
@@ -989,9 +1080,12 @@ function EventPill({
 
   const timeStr = !ev.all_day ? formatTimeShort(ev.start_at) : null
   const showTime = !!timeStr && (!isBanner || isStart)
-  const displayTitle = smartTitleCase(ev.title)
+  // All-day banners from Google often arrive ALL-CAPS ("ROME'S BIRTHDAY");
+  // render them in normal title case like every other event.
+  const displayTitle = smartTitleCase(normalizeAllCaps(ev.title))
+  const fullTitle = `${ev.title}${isDuplicate ? ' — this event appears twice today, check for a duplicate' : ''}${isPast ? ' — past' : ''}${isNext ? ' — up next' : ''}`
 
-  const barWidth = mode === 'month' ? 'w-[0.1875rem]' : mode === '3week' ? 'w-1' : 'w-1.5'
+  const barWidth = mode === 'month' ? 'w-1' : mode === '3week' ? 'w-1.5' : 'w-2'
   const padding = mode === 'month' ? 'px-1 py-px' : mode === '3week' ? 'px-1.5 py-1' : 'px-2 py-1.5'
   const textSize = isPaper
     ? mode === 'month'
@@ -1000,10 +1094,12 @@ function EventPill({
       ? 'text-[0.9375rem] leading-snug'
       : 'text-[1rem] leading-snug'
     : mode === 'month'
-    ? 'text-[0.625rem] font-medium leading-snug'
+    ? 'text-[0.75rem] font-medium leading-snug'
     : mode === '3week'
-    ? 'text-[0.84375rem] font-semibold leading-snug'
+    ? 'text-[0.9375rem] font-semibold leading-snug'
     : 'text-[0.9375rem] font-semibold leading-snug'
+  // Past events dim; the next upcoming event gets a ring so it stands out.
+  const stateClass = `${isPast ? 'opacity-55 saturate-[0.6]' : ''} ${isNext && !isPast ? 'ring-2 ring-inset ring-terracotta-500/70' : ''}`
 
   // Paper theme: highlighter wash instead of a pill. Multi-day banners
   // render as ONE connected strip across the days: the negative margins
@@ -1019,18 +1115,19 @@ function EventPill({
       : undefined
     return (
       <div
-        className="flex items-stretch overflow-hidden flex-shrink-0 cursor-pointer active:opacity-70 transition-opacity"
+        className={`flex items-stretch overflow-hidden flex-shrink-0 cursor-pointer active:opacity-70 transition-opacity ${stateClass}`}
         style={{ background: highlight, marginLeft: negMarginLeft, marginRight: negMarginRight }}
-        title={ev.title}
+        title={fullTitle}
         onClick={e => { e.stopPropagation(); onSelect?.(ev) }}
       >
         <div
           className={`flex items-center ${padding} min-w-0 flex-1`}
           style={compPaddingLeft ? { paddingLeft: compPaddingLeft } : undefined}
         >
-          <span className={`truncate uppercase ${textSize}`} style={{ color: '#1E1E1E' }}>
+          <span className={`line-clamp-2 break-words uppercase ${textSize}`} style={{ color: '#1E1E1E' }}>
             {showTitle ? (
               <>
+                {isDuplicate && <span title="Appears twice today">⚠ </span>}
                 {showTime && <span>{timeStr} </span>}
                 {displayTitle}
               </>
@@ -1062,13 +1159,13 @@ function EventPill({
 
   return (
     <div
-      className={`flex items-stretch overflow-hidden flex-shrink-0 cursor-pointer hover:brightness-95 active:brightness-90 transition-[filter] ${roundedClass}`}
+      className={`flex items-stretch overflow-hidden flex-shrink-0 cursor-pointer hover:brightness-95 active:brightness-90 transition-[filter] ${roundedClass} ${stateClass}`}
       style={{
-        backgroundColor: isBanner ? `${color}2b` : `${color}18`,
+        backgroundColor: isBanner ? `${color}40` : `${color}30`,
         marginLeft: negMarginLeft,
         marginRight: negMarginRight,
       }}
-      title={ev.title}
+      title={fullTitle}
       onClick={e => { e.stopPropagation(); onSelect?.(ev) }}
     >
       {(!isBanner || isStart) && (
@@ -1078,9 +1175,10 @@ function EventPill({
         className={`flex items-center ${padding} min-w-0 flex-1`}
         style={compPaddingLeft ? { paddingLeft: compPaddingLeft } : undefined}
       >
-        <span className={`truncate ${textSize}`} style={{ color: textColor }}>
+        <span className={`${isBanner ? 'truncate' : 'line-clamp-2 break-words'} ${textSize}`} style={{ color: textColor }}>
           {showTitle ? (
             <>
+              {isDuplicate && <span title="Appears twice today">⚠ </span>}
               {showTime && <span className="font-bold">{timeStr} </span>}
               {displayTitle}
             </>
@@ -1122,7 +1220,7 @@ function TaskPill({
   const color = task.assigned_member?.avatar_color ?? '#C4714F'
   const { theme } = useTheme()
   const isPaper = theme === 'emilias-paper'
-  const barWidth = mode === 'month' ? 'w-[0.1875rem]' : mode === '3week' ? 'w-1' : 'w-1.5'
+  const barWidth = mode === 'month' ? 'w-1' : mode === '3week' ? 'w-1.5' : 'w-2'
   const padding = mode === 'month' ? 'px-1 py-px' : mode === '3week' ? 'px-1.5 py-1' : 'px-2 py-1.5'
   const checkSize = mode === 'month' ? 'text-[0.625rem]' : mode === '3week' ? 'text-[0.75rem]' : 'text-[0.875rem]'
   const textSize = isPaper
@@ -1132,7 +1230,7 @@ function TaskPill({
     : mode === 'month'
     ? 'text-[0.75rem] font-medium leading-snug'
     : mode === '3week'
-    ? 'text-[0.84375rem] font-semibold leading-snug'
+    ? 'text-[0.9375rem] font-semibold leading-snug'
     : 'text-[0.9375rem] font-semibold leading-snug'
 
   if (isPaper) {
@@ -1144,7 +1242,7 @@ function TaskPill({
       >
         <div className={`flex items-center gap-1 ${padding} min-w-0`}>
           <span className={`${checkSize} flex-shrink-0`} style={{ color }}>✓</span>
-          <span className={`truncate uppercase ${textSize}`} style={{ color: '#1E1E1E' }}>
+          <span className={`line-clamp-2 break-words uppercase ${textSize}`} style={{ color: '#1E1E1E' }}>
             {task.title}
           </span>
         </div>
@@ -1158,13 +1256,13 @@ function TaskPill({
       className={`flex items-stretch rounded overflow-hidden flex-shrink-0 ${
         onSelect ? 'cursor-pointer hover:brightness-95 active:brightness-90 transition-[filter]' : ''
       }`}
-      style={{ backgroundColor: `${color}18` }}
+      style={{ backgroundColor: `${color}30` }}
       title={task.title}
     >
       <div className={`${barWidth} flex-shrink-0 rounded-l opacity-40`} style={{ backgroundColor: color }} />
       <div className={`flex items-center gap-1 ${padding} min-w-0`}>
         <span className={`${checkSize} flex-shrink-0`} style={{ color, opacity: 0.6 }}>✓</span>
-        <span className={`truncate ${textSize}`} style={{ color }}>
+        <span className={`line-clamp-2 break-words ${textSize}`} style={{ color }}>
           {task.title}
         </span>
       </div>

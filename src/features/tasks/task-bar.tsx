@@ -106,12 +106,12 @@ export function TaskBar({ onExpand, onSelectTask }: { onExpand?: () => void; onS
       )}
 
       {/* Task strip */}
-      <div className="flex h-12 items-center gap-2 overflow-x-auto px-4 scrollbar-hide">
+      <div className="flex min-h-14 items-center gap-2 overflow-x-auto px-4 py-1.5 scrollbar-hide">
         {/* Tasks panel button */}
         {onExpand && (
           <button
             onClick={onExpand}
-            className="flex h-7 flex-shrink-0 items-center gap-1.5 rounded-full border border-sand-200 px-3 text-xs font-medium text-brown-700/70 transition-colors hover:bg-cream-100 hover:text-brown-800"
+            className="flex h-9 flex-shrink-0 items-center gap-1.5 rounded-full border border-sand-200 px-3 text-sm font-medium text-brown-700/70 transition-colors hover:bg-cream-100 hover:text-brown-800"
           >
             <svg className="h-3 w-3" viewBox="0 0 12 12" fill="none">
               <rect x="1" y="1" width="4" height="10" rx="1" stroke="currentColor" strokeWidth="1.3"/>
@@ -127,7 +127,7 @@ export function TaskBar({ onExpand, onSelectTask }: { onExpand?: () => void; onS
         {/* Add button */}
         <button
           onClick={() => setShowAdd(true)}
-          className="flex h-7 flex-shrink-0 items-center gap-1.5 rounded-full bg-terracotta-500 px-3 text-xs font-medium text-white transition-colors hover:bg-terracotta-600"
+          className="flex h-9 flex-shrink-0 items-center gap-1.5 rounded-full bg-terracotta-500 px-3 text-sm font-medium text-white transition-colors hover:bg-terracotta-600"
         >
           <svg className="h-3 w-3" viewBox="0 0 12 12" fill="none">
             <path d="M6 2v8M2 6h8" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
@@ -190,9 +190,10 @@ function TaskChip({
   return (
     <div
       onClick={onSelect}
-      className={`group flex h-7 flex-shrink-0 items-center gap-1.5 rounded-full border pl-2 ${
+      title={task.title}
+      className={`group flex min-h-9 flex-shrink-0 items-center gap-1.5 rounded-full border py-1 pl-2 ${
         hovered ? 'pr-2' : 'pr-3'
-      } text-xs transition-colors hover:brightness-95 ${
+      } text-sm transition-colors hover:brightness-95 ${
         onSelect ? 'cursor-pointer' : ''
       }`}
       style={{
@@ -209,16 +210,16 @@ function TaskChip({
           e.stopPropagation()
           onToggle()
         }}
-        className="flex h-4 w-4 flex-shrink-0 items-center justify-center rounded-full border transition-colors"
+        className="flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full border transition-colors"
         style={{ borderColor: `${color}88` }}
         title="Mark complete"
       >
-        <svg className="h-2.5 w-2.5 opacity-0 group-hover:opacity-100 transition-opacity" viewBox="0 0 10 10" fill="none">
+        <svg className="h-3 w-3 opacity-0 group-hover:opacity-100 transition-opacity" viewBox="0 0 10 10" fill="none">
           <path d="M2 5l2.5 2.5 3.5-4" stroke={color} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       </button>
 
-      <span className="font-medium whitespace-nowrap">{task.title}</span>
+      <span className="font-medium leading-tight line-clamp-2 break-words max-w-[240px] text-left">{task.title}</span>
 
       {task.due_date && (
         <span

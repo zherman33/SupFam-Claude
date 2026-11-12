@@ -21,6 +21,21 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 'v1.2.9',
+    date: 'Nov 12, 2026',
+    headline: 'Calendar events are easier to read on the wall display.',
+    notes: [
+      'Event titles now wrap to two lines instead of cutting off mid-word, so you can actually read what each event is from across the room.',
+      'Events that already happened are dimmed, and the next thing coming up is outlined, so today reads at a glance.',
+      'Today’s column is highlighted and labelled “Today” — no more hunting for the orange circle.',
+      'Events are bigger and bolder, with thicker color bars and stronger colors, and all-day events like birthdays no longer shout in ALL CAPS.',
+      'If the same event shows up twice on one day, it gets a ⚠ flag so duplicates are easy to spot.',
+      'Busy days show “+N more” instead of hiding events — tap it to expand the day.',
+      'A color legend under the calendar shows which color belongs to which calendar, and group pills now say how many calendars they cover (for example, “MJI · 2 calendars”).',
+      'Tasks in the bottom bar wrap to two lines with bigger tap targets, and the Help button is now a labelled pill that sits above the task bar instead of covering the calendar corner.',
+    ],
+  },
+  {
     version: 'v1.2.8',
     date: 'Nov 2, 2026',
     headline: 'Deleting a recurring event now offers the whole series.',
