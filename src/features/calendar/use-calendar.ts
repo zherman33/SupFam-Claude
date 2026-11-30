@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { supabase } from '@/lib/supabase'
 import { useFamilyMember } from '@/features/auth/use-family-member'
-import { format, parseISO } from 'date-fns'
+import { format, parseISO, differenceInDays } from 'date-fns'
 
 export interface CalendarEvent {
   id: string
@@ -47,6 +47,26 @@ export interface ConnectedCalendar {
  */
 export function isReadOnlyCalendar(cal: Pick<ConnectedCalendar, 'ics_url' | 'calendar_id'>): boolean {
   return !!cal.ics_url || cal.calendar_id.startsWith('ics_')
+}
+
+/**
+ * The Google US-holidays calendar ("Holidays in United States",
+ * en.usa#holiday@group.v.calendar.google.com). Its color indicators are
+ * hidden by design — no legend dot, no color bar on its events — so the
+ * calendar stays quiet. Matches by calendar ID (#holiday is Google's
+ * holidays-calendar marker) or by name, so an ICS copy with a different
+ * ID still matches.
+ */
+export function isUsHolidayCalendar(
+  cal: Pick<ConnectedCalendar, 'calendar_id' | 'calendar_name'>,
+): boolean {
+  if (cal.calendar_id?.includes('#holiday')) return true
+  return /holidays in (the )?united states/i.test(cal.calendar_name ?? '')
+}
+
+/** An event that lives on a US-holidays calendar (see isUsHolidayCalendar). */
+export function isUsHolidayEvent(ev: Pick<CalendarEvent, 'source_calendar_id'>): boolean {
+  return ev.source_calendar_id?.includes('#holiday') ?? false
 }
 
 export interface EventDateBounds {
@@ -97,6 +117,52 @@ export function getEventDateBounds(ev: CalendarEvent): EventDateBounds {
   }
 
   return { firstDay, lastDay, dates, isMultiDay }
+}
+
+export interface UpcomingTrip {
+  ev: CalendarEvent
+  firstDay: string
+  lastDay: string
+  nights: number
+  /** True when the trip is happening right now. */
+  isNow: boolean
+  /** Whose calendar the trip came from (Zac, Emilia…), when known. */
+  ownerName?: string
+  color?: string
+}
+
+/**
+ * Every upcoming overnight trip on the family calendar, soonest first.
+ * A trip is a multi-day event (getEventDateBounds already works out the
+ * inclusive first/last day, including Google's exclusive all-day end
+ * date). Trips already in progress count; finished ones don't.
+ */
+export function useUpcomingTrips(): UpcomingTrip[] {
+  const { data: events } = useCalendarEvents()
+  const { data: calendars } = useConnectedCalendars()
+
+  return useMemo(() => {
+    const todayKey = format(new Date(), 'yyyy-MM-dd')
+    const calById = new Map((calendars ?? []).map((c) => [c.calendar_id, c]))
+    const trips: UpcomingTrip[] = []
+    for (const ev of events ?? []) {
+      const bounds = getEventDateBounds(ev)
+      if (!bounds.isMultiDay) continue
+      if (bounds.lastDay < todayKey) continue
+      const cal = ev.source_calendar_id ? calById.get(ev.source_calendar_id) : undefined
+      trips.push({
+        ev,
+        firstDay: bounds.firstDay,
+        lastDay: bounds.lastDay,
+        nights: differenceInDays(parseISO(bounds.lastDay), parseISO(bounds.firstDay)),
+        isNow: bounds.firstDay <= todayKey && bounds.lastDay >= todayKey,
+        ownerName: cal?.owner?.display_name,
+        color: cal?.color ?? ev.color ?? undefined,
+      })
+    }
+    trips.sort((a, b) => a.firstDay.localeCompare(b.firstDay))
+    return trips
+  }, [events, calendars])
 }
 
 // ─── Calendar events for the visible window ───────────────────────────────

@@ -12,7 +12,8 @@ import { NotesPanel } from '@/features/notes/notes-panel'
 import { DinnerBoard } from '@/features/meals/dinner-board'
 import { useTasks, useSyncTasks, type Task } from '@/features/tasks/use-tasks'
 import { TaskForm } from '@/features/tasks/task-form'
-import { useCalendarEvents, useSyncCalendars, useConnectedCalendars, useToggleCalendarVisibility } from '@/features/calendar/use-calendar'
+import { useCalendarEvents, useSyncCalendars, useConnectedCalendars, useToggleCalendarVisibility, useUpcomingTrips } from '@/features/calendar/use-calendar'
+import { TripsView } from '@/features/calendar/trips-view'
 import { SystemSettings } from '@/lib/system-settings'
 
 type Drawer = 'grocery' | 'notes' | null
@@ -33,6 +34,8 @@ export function Dashboard() {
   })
   const [drawer, setDrawer] = useState<Drawer>(null)
   const [boardOpen, setBoardOpen] = useState(false)
+  const [tripsOpen, setTripsOpen] = useState(false)
+  const upcomingTrips = useUpcomingTrips()
 
   useEffect(() => {
     localStorage.setItem('family-planner-calendar-mode', mode)
@@ -138,9 +141,29 @@ export function Dashboard() {
     }
   }, [menuOpen])
 
-  // The ⋯ menu — rendered inside the calendar header via headerRight prop
+  // The ⋯ menu — rendered inside the calendar header via headerRight prop.
+  // The Trips pill sits next to it: one tap to every upcoming trip.
   const dotsMenu = (
-    <div className="relative ml-1" ref={menuRef}>
+    <div className="flex flex-shrink-0 items-center gap-1.5">
+      <button
+        type="button"
+        onClick={() => setTripsOpen(true)}
+        aria-label="Upcoming trips"
+        className="flex h-10 items-center gap-1.5 rounded-full bg-terracotta-500 px-3.5 text-[13px] font-semibold text-white shadow-sm transition-all hover:bg-terracotta-600 active:scale-95"
+      >
+        <svg className="h-4 w-4" viewBox="0 0 16 16" fill="none">
+          <rect x="2" y="5.5" width="12" height="8.5" rx="2" stroke="currentColor" strokeWidth="1.5"/>
+          <path d="M6 5.5v-1a2 2 0 0 1 2-2h0a2 2 0 0 1 2 2v1" stroke="currentColor" strokeWidth="1.5"/>
+          <path d="M2 9.5h12" stroke="currentColor" strokeWidth="1.5"/>
+        </svg>
+        Trips
+        {upcomingTrips.length > 0 && (
+          <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-white/25 px-1 text-[11px] font-bold">
+            {upcomingTrips.length}
+          </span>
+        )}
+      </button>
+      <div className="relative" ref={menuRef}>
       <button
         onClick={() => {
           if (!menuOpen && menuRef.current) {
@@ -230,6 +253,9 @@ export function Dashboard() {
                         />
                         <span className="flex-1 truncate text-left">
                           {cal.calendar_name ?? cal.calendar_id}
+                          {cal.owner?.display_name && (
+                            <span className="text-brown-700/40"> · {cal.owner.display_name}</span>
+                          )}
                         </span>
                         <span
                           className={`flex h-[18px] w-[18px] items-center justify-center rounded-md border flex-shrink-0 ${
@@ -301,6 +327,24 @@ export function Dashboard() {
                 </span>
               </button>
 
+              {/* Trips */}
+              <button
+                onClick={() => { setTripsOpen(true); setMenuOpen(false) }}
+                className="flex w-full items-center gap-3 px-4 py-2.5 text-sm text-brown-700 hover:bg-cream-50 transition-colors"
+              >
+                <svg className="h-4 w-4 opacity-50" viewBox="0 0 16 16" fill="none">
+                  <rect x="2" y="5.5" width="12" height="8.5" rx="2" stroke="currentColor" strokeWidth="1.5"/>
+                  <path d="M6 5.5v-1a2 2 0 0 1 2-2h0a2 2 0 0 1 2 2v1" stroke="currentColor" strokeWidth="1.5"/>
+                  <path d="M2 9.5h12" stroke="currentColor" strokeWidth="1.5"/>
+                </svg>
+                Trips
+                {upcomingTrips.length > 0 && (
+                  <span className="ml-auto rounded-full bg-terracotta-100 px-2 py-0.5 text-[10px] font-bold text-terracotta-600">
+                    {upcomingTrips.length}
+                  </span>
+                )}
+              </button>
+
               <div className="h-px bg-sand-100 my-1" />
               <p className="px-4 pt-1 pb-1 text-[11px] font-bold uppercase tracking-widest text-brown-700/40">
                 More
@@ -336,6 +380,7 @@ export function Dashboard() {
         </>,
         document.body
       )}
+      </div>
     </div>
   )
 
@@ -427,6 +472,8 @@ export function Dashboard() {
       )}
 
       {boardOpen && <DinnerBoard onClose={() => setBoardOpen(false)} />}
+
+      {tripsOpen && <TripsView onClose={() => setTripsOpen(false)} />}
     </div>
   )
 }

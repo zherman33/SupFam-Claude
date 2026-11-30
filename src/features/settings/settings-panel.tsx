@@ -538,6 +538,13 @@ function ConnectedCalendarCard({
               <span className="text-sm font-semibold text-brown-800 truncate max-w-[220px]">
                 {calendar.calendar_name ?? calendar.calendar_id}
               </span>
+              {/* Whose calendar this is — the disambiguator when two
+                  calendars share a name (e.g. Zac's and Emilia's "Personal"). */}
+              {calendar.owner?.display_name && (
+                <span className="text-[10px] font-bold uppercase tracking-wider bg-terracotta-100 text-terracotta-600 rounded-md px-1.5 py-0.5">
+                  {calendar.owner.display_name}
+                </span>
+              )}
               {calendar.is_default && (
                 <span className="text-[10px] font-bold uppercase tracking-wider bg-sand-100 text-brown-700/70 rounded-md px-1.5 py-0.5">
                   Default

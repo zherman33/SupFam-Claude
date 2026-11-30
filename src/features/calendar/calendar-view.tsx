@@ -14,6 +14,8 @@ import {
   useToggleCalendarGroupVisibility,
   getPillGroups,
   getEventDateBounds,
+  isUsHolidayCalendar,
+  isUsHolidayEvent,
   type CalendarEvent,
   type ConnectedCalendar,
   type PillGroup,
@@ -484,11 +486,13 @@ export function CalendarView({
             ))}
           </div>
 
-          {/* ── Color legend: which color belongs to which calendar ── */}
-          {(connectedCalendars ?? []).filter(c => c.is_visible).length > 0 && (
+          {/* ── Color legend: which color belongs to which calendar ──
+              US-holiday calendars are left out on purpose: their color
+              indicators are hidden everywhere (see isUsHolidayCalendar). */}
+          {(connectedCalendars ?? []).filter(c => c.is_visible && !isUsHolidayCalendar(c)).length > 0 && (
             <div className="flex-shrink-0 flex items-center gap-3 overflow-x-auto no-scrollbar px-1 pb-1 pt-0.5">
               {(connectedCalendars ?? [])
-                .filter(c => c.is_visible)
+                .filter(c => c.is_visible && !isUsHolidayCalendar(c))
                 .map(c => (
                   <span
                     key={c.id}
@@ -805,7 +809,7 @@ const DayCell = memo(function DayCell({
     <div
       className={`relative flex flex-col border-r border-sand-100 last:border-r-0 overflow-hidden min-h-0 cursor-pointer
         ${isPaper ? 'bg-white' : isWeekend && !isCurrentDay ? 'bg-[#faf8f5]' : 'bg-white'}
-        ${!isPaper && isCurrentDay ? 'bg-terracotta-500/[0.12] ring-1 ring-inset ring-terracotta-500/40' : ''}
+        ${!isPaper && isCurrentDay ? 'bg-terracotta-500/[0.15]' : ''}
       `}
       onClick={handleClick}
     >
@@ -979,7 +983,7 @@ function GroupTogglePill({
         style={{ backgroundColor: color }}
       />
       <span className="truncate max-w-[120px]">
-        {group.name} · {group.calendars.length} {group.calendars.length === 1 ? 'calendar' : 'calendars'}
+        {group.name}
       </span>
     </button>
   )
@@ -1071,10 +1075,13 @@ function EventPill({
   isNext?: boolean
   isDuplicate?: boolean
 }) {
+  // US-holiday events render with no color at all — no bar, no tint,
+  // just a quiet line of text. The holiday itself still shows.
+  const isHoliday = isUsHolidayEvent(ev)
   // Color rule overrides take priority over connected calendar color, which takes priority over event color
-  const ruleColor = applyColorRules(ev.title, colorRules)
+  const ruleColor = isHoliday ? undefined : applyColorRules(ev.title, colorRules)
   const color = ruleColor ?? calColor ?? ev.color ?? '#5B7FB5'
-  const textColor = darkenForReadability(color)
+  const textColor = isHoliday ? 'rgba(87, 83, 78, 0.65)' : darkenForReadability(color)
   const { theme } = useTheme()
   const isPaper = theme === 'emilias-paper'
 
@@ -1107,7 +1114,9 @@ function EventPill({
   // normal theme), the title appears once at the start, and continuation
   // days are a blank segment of the same strip — no per-day arrows.
   if (isPaper) {
-    const highlight = `linear-gradient(transparent 10%, ${color}66 16%, ${color}66 84%, transparent 90%)`
+    const highlight = isHoliday
+      ? 'transparent'
+      : `linear-gradient(transparent 10%, ${color}66 16%, ${color}66 84%, transparent 90%)`
     const negMarginLeft = isBanner && !isStart ? (mode === 'month' ? '-7px' : '-9px') : undefined
     const negMarginRight = isBanner && !isEnd ? (mode === 'month' ? '-7px' : '-9px') : undefined
     const compPaddingLeft = isBanner && !isStart && showTitle
@@ -1124,7 +1133,7 @@ function EventPill({
           className={`flex items-center ${padding} min-w-0 flex-1`}
           style={compPaddingLeft ? { paddingLeft: compPaddingLeft } : undefined}
         >
-          <span className={`line-clamp-2 break-words uppercase ${textSize}`} style={{ color: '#1E1E1E' }}>
+          <span className={`line-clamp-2 break-words uppercase ${textSize}`} style={{ color: isHoliday ? 'rgba(87, 83, 78, 0.65)' : '#1E1E1E' }}>
             {showTitle ? (
               <>
                 {isDuplicate && <span title="Appears twice today">⚠ </span>}
@@ -1161,14 +1170,14 @@ function EventPill({
     <div
       className={`flex items-stretch overflow-hidden flex-shrink-0 cursor-pointer hover:brightness-95 active:brightness-90 transition-[filter] ${roundedClass} ${stateClass}`}
       style={{
-        backgroundColor: isBanner ? `${color}40` : `${color}30`,
+        backgroundColor: isHoliday ? 'transparent' : isBanner ? `${color}40` : `${color}30`,
         marginLeft: negMarginLeft,
         marginRight: negMarginRight,
       }}
       title={fullTitle}
       onClick={e => { e.stopPropagation(); onSelect?.(ev) }}
     >
-      {(!isBanner || isStart) && (
+      {!isHoliday && (!isBanner || isStart) && (
         <div className={`${barWidth} flex-shrink-0 ${isStart ? 'rounded-l' : ''}`} style={{ backgroundColor: color }} />
       )}
       <div

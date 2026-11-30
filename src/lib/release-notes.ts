@@ -21,6 +21,19 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 'v1.3.0',
+    date: 'Nov 29, 2026',
+    headline: 'Trips at a glance, plus a calmer calendar.',
+    notes: [
+      'New: tap Trips in the calendar header to see every upcoming overnight trip — in date order, with dates, how many nights, and whose calendar it’s on. Trips are the multi-day events already on your calendar, for either or both of you.',
+      'US holidays no longer show a color dot in the legend or a color bar on the calendar — the holiday names are still there, just quieter.',
+      'In Settings → Calendars, every calendar now says whose it is (Zac, Emilia…) right next to its name, so two calendars both called “Personal” can finally be told apart. The ⋯ menu’s calendar list shows the owner too.',
+      'The MJI group pill just says “MJI” now — no more “· 2 calendars”.',
+      'Today no longer has a box around it. The whole column has a soft warm wash instead, with the “Today” label and the filled date circle, so it still reads from across the room.',
+      'The floating Help button is gone — Help & support now lives only in the ⋯ menu, under More.',
+    ],
+  },
+  {
     version: 'v1.2.9',
     date: 'Nov 12, 2026',
     headline: 'Calendar events are easier to read on the wall display.',

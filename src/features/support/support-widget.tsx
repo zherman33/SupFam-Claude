@@ -14,7 +14,8 @@ export function SupportWidget() {
   const [open, setOpen] = useState(false)
 
   // The ⋯ menu's "Help & support" row and Settings → About open the dialog
-  // through this event — the floating bubble stays as-is.
+  // through this event — that menu row is the only entry point now; the
+  // floating Help pill was removed so it never covers the dashboard.
   useEffect(() => {
     const onOpen = () => setOpen(true)
     window.addEventListener('supfam:open-support', onOpen)
@@ -23,34 +24,7 @@ export function SupportWidget() {
 
   if (!user) return null
 
-  return (
-    <>
-      {/* Floating button — a labelled pill that sits above the task bar,
-          so it never covers the calendar grid's bottom-right corner. */}
-      <button
-        onClick={() => setOpen(true)}
-        aria-label="Contact support"
-        className="fixed bottom-20 right-4 z-40 flex h-12 items-center gap-2 rounded-full bg-brown-800 px-4 text-sm font-semibold text-cream-50 shadow-lg transition-transform hover:scale-105 active:scale-95"
-        style={{ marginBottom: 'env(safe-area-inset-bottom)' }}
-      >
-        <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none">
-          <path
-            d="M21 12a8 8 0 0 1-8 8H4l2.3-2.9A8 8 0 1 1 21 12Z"
-            stroke="currentColor"
-            strokeWidth="1.8"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-          <circle cx="9" cy="12" r="1.1" fill="currentColor" />
-          <circle cx="13" cy="12" r="1.1" fill="currentColor" />
-          <circle cx="17" cy="12" r="1.1" fill="currentColor" />
-        </svg>
-        Help
-      </button>
-
-      {open && <SupportDialog onClose={() => setOpen(false)} />}
-    </>
-  )
+  return <>{open && <SupportDialog onClose={() => setOpen(false)} />}</>
 }
 
 function SupportDialog({ onClose }: { onClose: () => void }) {
