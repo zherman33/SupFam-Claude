@@ -135,7 +135,11 @@ export interface UpcomingTrip {
  * Every upcoming overnight trip on the family calendar, soonest first.
  * A trip is a multi-day event (getEventDateBounds already works out the
  * inclusive first/last day, including Google's exclusive all-day end
- * date). Trips already in progress count; finished ones don't.
+ * date) that spans at least a full 24 hours. The duration bar matters:
+ * a short event that merely crosses midnight — Gigi Swim runs 11:30 PM
+ * to midnight, so every Thursday swim touches two calendar days — is
+ * not a trip, and neither is an overnight flight. Trips already in
+ * progress count; finished ones don't.
  */
 export function useUpcomingTrips(): UpcomingTrip[] {
   const { data: events } = useCalendarEvents()
@@ -148,6 +152,11 @@ export function useUpcomingTrips(): UpcomingTrip[] {
     for (const ev of events ?? []) {
       const bounds = getEventDateBounds(ev)
       if (!bounds.isMultiDay) continue
+      // A trip has to last at least a full day — a 30-minute swim that
+      // crosses midnight is multi-day by the calendar, but not a trip.
+      const startMs = Date.parse(ev.start_at)
+      const endMs = ev.end_at ? Date.parse(ev.end_at) : startMs
+      if (endMs - startMs < 24 * 60 * 60 * 1000) continue
       if (bounds.lastDay < todayKey) continue
       const cal = ev.source_calendar_id ? calById.get(ev.source_calendar_id) : undefined
       trips.push({

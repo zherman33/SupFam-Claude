@@ -21,6 +21,14 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 'v1.3.1',
+    date: 'Nov 30, 2026',
+    headline: 'Trips only shows real trips now.',
+    notes: [
+      'Trips no longer lists short events that just happen to cross midnight — Gigi Swim runs 11:30 PM to midnight, so every Thursday swim was showing up as a “trip”. A trip now has to span at least a full day.',
+    ],
+  },
+  {
     version: 'v1.3.0',
     date: 'Nov 29, 2026',
     headline: 'Trips at a glance, plus a calmer calendar.',

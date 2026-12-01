@@ -49,7 +49,7 @@ export function TripsView({ onClose }: { onClose: () => void }) {
             <div className="rounded-2xl bg-white px-6 py-10 text-center shadow-sm ring-1 ring-sand-200/60">
               <p className="font-display text-xl text-brown-800">No trips coming up yet</p>
               <p className="mt-1 text-sm text-brown-700/60">
-                Add a multi-day event to the calendar and it&apos;ll show up here.
+                Add an event that spans at least a full day and it&apos;ll show up here.
               </p>
             </div>
           ) : (
