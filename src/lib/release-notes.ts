@@ -21,6 +21,15 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 'v1.3.2',
+    date: 'Nov 30, 2026',
+    headline: 'Add a trip right from Trips.',
+    notes: [
+      'Trips has an Add trip button — give it a name, dates, and a place and it goes on the calendar as an all-day event, ready to show up in the list.',
+      'Fixed the end date on all-day events: the last day was coming out one day short, because Google counts the end date as the day after the last day.',
+    ],
+  },
+  {
     version: 'v1.3.1',
     date: 'Nov 30, 2026',
     headline: 'Trips only shows real trips now.',

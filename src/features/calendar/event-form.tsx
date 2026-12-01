@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import {
   format,
   parseISO,
+  addDays,
   startOfMonth,
   endOfMonth,
   startOfWeek,
@@ -30,11 +31,14 @@ interface EventFormProps {
   initialDate?: Date
   // Edit mode: pass existing event
   event?: CalendarEvent
+  // Trip mode: prefill as an all-day multi-day event ("New trip" / "Add trip")
+  mode?: 'trip'
   onClose: () => void
 }
 
-export function EventForm({ initialDate, event, onClose }: EventFormProps) {
+export function EventForm({ initialDate, event, mode, onClose }: EventFormProps) {
   const isEdit = !!event
+  const isTrip = mode === 'trip'
   const { data: member } = useFamilyMember()
   const { data: familyMembers } = useFamilyMembers()
   const { data: calendars } = useConnectedCalendars()
@@ -47,7 +51,7 @@ export function EventForm({ initialDate, event, onClose }: EventFormProps) {
   // ── Form state ─────────────────────────────────────────────────────────
   const [error, setError] = useState<string | null>(null)
   const [title, setTitle] = useState(event?.title ?? '')
-  const [allDay, setAllDay] = useState(event?.all_day ?? false)
+  const [allDay, setAllDay] = useState(event?.all_day ?? isTrip)
   const [startDate, setStartDate] = useState(
     event ? (event.all_day ? event.start_at.slice(0, 10) : format(parseISO(event.start_at), 'yyyy-MM-dd'))
     : initialDate ? format(initialDate, 'yyyy-MM-dd')
@@ -56,9 +60,19 @@ export function EventForm({ initialDate, event, onClose }: EventFormProps) {
   const [startTime, setStartTime] = useState(
     event && !event.all_day ? format(parseISO(event.start_at), 'HH:mm') : '09:00'
   )
-  const [endDate, setEndDate] = useState(
-    event?.end_at ? (event.all_day ? event.end_at.slice(0, 10) : format(parseISO(event.end_at), 'yyyy-MM-dd')) : startDate
-  )
+  // All-day end dates are exclusive in Google (end = the day after the last
+  // day), so the form shows and accepts the LAST day, not the stored end
+  // date. Trip mode defaults to a 3-day span starting today.
+  const [endDate, setEndDate] = useState(() => {
+    if (event?.end_at) {
+      if (event.all_day) {
+        const lastDay = format(addDays(parseISO(event.end_at.slice(0, 10)), -1), 'yyyy-MM-dd')
+        return lastDay < startDate ? startDate : lastDay
+      }
+      return format(parseISO(event.end_at), 'yyyy-MM-dd')
+    }
+    return isTrip ? format(addDays(parseISO(startDate), 2), 'yyyy-MM-dd') : startDate
+  })
   const [endTime, setEndTime] = useState(
     event?.end_at && !event.all_day ? format(parseISO(event.end_at), 'HH:mm') : '10:00'
   )
@@ -66,7 +80,7 @@ export function EventForm({ initialDate, event, onClose }: EventFormProps) {
   // Multi-day is a secondary opt-in. In edit mode, derive it from the event
   // (getEventDateBounds handles Google's exclusive all-day end convention).
   const [multiDay, setMultiDay] = useState(
-    () => isEdit && !!event && getEventDateBounds(event).isMultiDay
+    () => ((isEdit && !!event && getEventDateBounds(event).isMultiDay) || isTrip)
   )
   const [description, setDescription] = useState(event?.description ?? '')
   const [location, setLocation] = useState(event?.location ?? '')
@@ -238,7 +252,12 @@ export function EventForm({ initialDate, event, onClose }: EventFormProps) {
     // In single-day mode the event ends on its start date.
     const effEndDate = multiDay ? endDate : startDate
     const start = allDay ? startDate : `${startDate}T${startTime}:00`
-    const end = allDay ? effEndDate : `${effEndDate}T${endTime}:00`
+    // Google counts an all-day end date as exclusive (the day after the
+    // last day), so send the day after the last day the user picked —
+    // otherwise a trip ending Sunday shows up ending Saturday.
+    const end = allDay
+      ? format(addDays(parseISO(effEndDate), 1), 'yyyy-MM-dd')
+      : `${effEndDate}T${endTime}:00`
     return {
       id: event?.external_event_id ?? undefined,
       title,
@@ -389,7 +408,7 @@ export function EventForm({ initialDate, event, onClose }: EventFormProps) {
         {/* Header */}
         <div className="flex items-center justify-between px-5 pt-4 pb-3 border-b border-sand-100 flex-shrink-0">
           <h2 className="font-semibold text-brown-800 text-base">
-            {isEdit ? 'Edit event' : 'New event'}
+            {isEdit ? 'Edit event' : isTrip ? 'New trip' : 'New event'}
           </h2>
           <div className="flex items-center gap-2">
             {isEdit && !sourceIsReadOnly && (
@@ -729,7 +748,7 @@ export function EventForm({ initialDate, event, onClose }: EventFormProps) {
               disabled={!title.trim() || !selectedCalendarId || isPending || (isEdit && sourceIsReadOnly)}
               className="w-full rounded-2xl bg-brown-800 py-3 text-base font-semibold text-cream-50 disabled:opacity-40 hover:bg-brown-900 transition-colors"
             >
-              {isPending ? (isEdit ? (isMoving ? 'Moving…' : 'Saving…') : 'Creating…') : (isEdit ? (isMoving ? 'Move event' : 'Save changes') : 'Create event')}
+              {isPending ? (isEdit ? (isMoving ? 'Moving…' : 'Saving…') : isTrip ? 'Adding…' : 'Creating…') : (isEdit ? (isMoving ? 'Move event' : 'Save changes') : isTrip ? 'Add trip' : 'Create event')}
             </button>
           </div>
         </form>

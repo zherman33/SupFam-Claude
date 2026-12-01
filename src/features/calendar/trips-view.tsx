@@ -1,5 +1,7 @@
+import { useState } from 'react'
 import { format, parseISO } from 'date-fns'
 import { useUpcomingTrips } from './use-calendar'
+import { EventForm } from './event-form'
 
 function formatTripDay(day: string, showYear: boolean): string {
   return format(parseISO(day), showYear ? 'EEE, MMM d, yyyy' : 'EEE, MMM d')
@@ -16,6 +18,7 @@ function formatTripRange(firstDay: string, lastDay: string): string {
 /** Full-screen Trips overlay, following the DinnerBoard pattern. */
 export function TripsView({ onClose }: { onClose: () => void }) {
   const trips = useUpcomingTrips()
+  const [showTripForm, setShowTripForm] = useState(false)
 
   return (
     <div className="fixed inset-0 z-50 flex flex-col bg-cream-100">
@@ -40,6 +43,12 @@ export function TripsView({ onClose }: { onClose: () => void }) {
                 : `${trips.length} trips coming up.`}
           </p>
         </div>
+        <button
+          onClick={() => setShowTripForm(true)}
+          className="flex-shrink-0 rounded-full bg-terracotta-500 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-terracotta-600"
+        >
+          + Add trip
+        </button>
       </div>
 
       {/* List */}
@@ -51,6 +60,12 @@ export function TripsView({ onClose }: { onClose: () => void }) {
               <p className="mt-1 text-sm text-brown-700/60">
                 Add an event that spans at least a full day and it&apos;ll show up here.
               </p>
+              <button
+                onClick={() => setShowTripForm(true)}
+                className="mt-4 rounded-full bg-terracotta-500 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-terracotta-600"
+              >
+                + Add trip
+              </button>
             </div>
           ) : (
             trips.map((trip) => (
@@ -108,6 +123,11 @@ export function TripsView({ onClose }: { onClose: () => void }) {
           )}
         </div>
       </div>
+
+      {/* Add-trip form — prefilled as an all-day, multi-day event */}
+      {showTripForm && (
+        <EventForm mode="trip" onClose={() => setShowTripForm(false)} />
+      )}
     </div>
   )
 }
