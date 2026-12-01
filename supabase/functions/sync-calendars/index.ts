@@ -140,7 +140,12 @@ Deno.serve(async (req) => {
           )
         }
 
-        // Fetch events for visible calendars (-4 weeks to +22 weeks to match dashboard window, or custom range if provided)
+        // Fetch events for visible calendars (-4 weeks to +400 days, or
+        // custom range if provided). The +400 days matches the app's own
+        // event fetch window, so far-out trips (e.g. a July trip planned
+        // in November) actually land in the database and show in Trips.
+        // The ICS path keeps the old +154-day window — the Outlook feed
+        // is large and recurring-forever, so it stays narrow on purpose.
         const now = new Date()
         const timeMin = customTimeMin ? new Date(customTimeMin) : new Date(now)
         if (!customTimeMin) {
@@ -148,7 +153,7 @@ Deno.serve(async (req) => {
         }
         const timeMax = customTimeMax ? new Date(customTimeMax) : new Date(now)
         if (!customTimeMax) {
-          timeMax.setDate(now.getDate() + 154)
+          timeMax.setDate(now.getDate() + 400)
         }
 
         let eventsCount = 0
