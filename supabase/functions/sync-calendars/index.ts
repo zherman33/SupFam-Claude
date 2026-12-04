@@ -440,9 +440,28 @@ Deno.serve(async (req) => {
                 const isAllDay = masterEvent.DTSTART_ALLDAY === "true" || masterEvent.DTEND_ALLDAY === "true"
                 const allDay = startInfo.allDay || isAllDay
 
-                const occurrences = masterEvent.RRULE
-                  ? expandIcsRRule(startAt, endAt, masterEvent.RRULE, timeMin, timeMax, exDates)
-                  : []
+                // Timed recurring events must expand in their local timezone:
+                // stepping whole UTC days from a daylight-time anchor leaves
+                // every post-DST occurrence one hour early (MJI's Friday
+                // 8:30 AM meeting stored as 7:30 AM from Nov 2026 on).
+                // All-day events keep the UTC expansion (midnight UTC is
+                // their identity, not a wall-clock time).
+                let occurrences: Array<{ startAt: string; endAt: string; instanceIdSuffix: string }> = []
+                if (masterEvent.RRULE) {
+                  if (!allDay) {
+                    const dtm = /^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})/.exec((masterEvent.DTSTART || "").trim())
+                    const tz = normalizeTimeZone(masterEvent.DTSTART_TZID || "America/New_York")
+                    const durationMs = new Date(endAt).getTime() - new Date(startAt).getTime()
+                    if (dtm) {
+                      const localIso = `${dtm[1]}-${dtm[2]}-${dtm[3]}T${dtm[4]}:${dtm[5]}:${dtm[6]}`
+                      occurrences = expandIcsRRuleLocal(localIso, durationMs, tz, masterEvent.RRULE, timeMin, timeMax, exDates)
+                    } else {
+                      occurrences = expandIcsRRule(startAt, endAt, masterEvent.RRULE, timeMin, timeMax, exDates)
+                    }
+                  } else {
+                    occurrences = expandIcsRRule(startAt, endAt, masterEvent.RRULE, timeMin, timeMax, exDates)
+                  }
+                }
 
                 if (!masterEvent.RRULE) {
                   const eventStartDate = new Date(startAt)
@@ -762,6 +781,101 @@ function expandIcsRRule(
           const instEnd = new Date(current.getTime() + durationMs)
           instances.push({
             startAt: instStart.toISOString(),
+            endAt: instEnd.toISOString(),
+            instanceIdSuffix: `_${dateStr}`,
+          })
+        }
+      }
+    }
+
+    current.setUTCDate(current.getUTCDate() + 1)
+  }
+
+  return instances
+}
+
+// Expand a recurring TIMED event in its local timezone, so the wall-clock
+// time survives DST transitions. expandIcsRRule steps whole UTC days from
+// the series anchor: a series anchored in daylight time keeps its daylight
+// UTC instant forever, so every occurrence after DST ends renders one hour
+// early. Here each occurrence's wall-clock date is converted to UTC with
+// the offset in effect on that date.
+function expandIcsRRuleLocal(
+  startLocalIso: string, // "YYYY-MM-DDTHH:mm:ss" wall clock in the event's timezone
+  durationMs: number,
+  timeZone: string, // IANA name
+  rruleStr: string,
+  timeMin: Date,
+  timeMax: Date,
+  exDates?: Set<string>
+): Array<{ startAt: string; endAt: string; instanceIdSuffix: string }> {
+  const instances: Array<{ startAt: string; endAt: string; instanceIdSuffix: string }> = []
+  const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})$/.exec(startLocalIso)
+  if (!m) return instances
+  const [, y, mo, d, h, mi, s] = m
+  // Container date: calendar fields held in UTC slots, so day arithmetic is
+  // plain calendar arithmetic, not instant arithmetic.
+  const startLocal = new Date(Date.UTC(+y, +mo - 1, +d, +h, +mi, +s))
+  if (isNaN(startLocal.getTime()) || isNaN(durationMs)) return instances
+
+  const parts: Record<string, string> = {}
+  for (const part of rruleStr.split(";")) {
+    const [k, v] = part.split("=")
+    if (k && v) parts[k.trim().toUpperCase()] = v.trim().toUpperCase()
+  }
+  const freq = parts["FREQ"]
+  if (!freq) return instances
+
+  const interval = parts["INTERVAL"] ? parseInt(parts["INTERVAL"], 10) || 1 : 1
+  const count = parts["COUNT"] ? parseInt(parts["COUNT"], 10) : Infinity
+  const until = parts["UNTIL"] ? (parseIcsDate(parts["UNTIL"]) ? new Date(parseIcsDate(parts["UNTIL"])!.iso) : null) : null
+  const bydayStr = parts["BYDAY"]
+  const bydayList = bydayStr ? bydayStr.split(",") : null
+  const dayMap: Record<string, number> = { SU: 0, MO: 1, TU: 2, WE: 3, TH: 4, FR: 5, SA: 6 }
+
+  let current = new Date(startLocal)
+  let occurrencesFound = 0
+  const maxIterations = 3650
+
+  for (let i = 0; i < maxIterations; i++) {
+    if (occurrencesFound >= count) break
+    // Convert this local wall-clock occurrence to a UTC instant with the
+    // offset in effect on this date, so DST transitions don't shift it.
+    const localIso = current.toISOString().slice(0, 19)
+    const startUtc = new Date(convertLocalToUtc(localIso, timeZone))
+    if (until && startUtc > until) break
+    if (startUtc > timeMax) break
+
+    let include = false
+    if (freq === "DAILY") {
+      if (i % interval === 0) include = true
+    } else if (freq === "WEEKLY") {
+      const daysDiff = Math.floor((current.getTime() - startLocal.getTime()) / (1000 * 60 * 60 * 24))
+      const weeksDiff = Math.floor(daysDiff / 7)
+      if (weeksDiff % interval === 0) {
+        if (bydayList) {
+          const dow = current.getUTCDay()
+          if (bydayList.some((dd) => dayMap[dd.replace(/^[+-]?\d+/, "")] === dow)) include = true
+        } else {
+          if (current.getUTCDay() === startLocal.getUTCDay()) include = true
+        }
+      }
+    } else if (freq === "MONTHLY") {
+      const monthsDiff = (current.getUTCFullYear() - startLocal.getUTCFullYear()) * 12 + (current.getUTCMonth() - startLocal.getUTCMonth())
+      if (monthsDiff % interval === 0 && current.getUTCDate() === startLocal.getUTCDate()) include = true
+    } else if (freq === "YEARLY") {
+      const yearsDiff = current.getUTCFullYear() - startLocal.getUTCFullYear()
+      if (yearsDiff % interval === 0 && current.getUTCMonth() === startLocal.getUTCMonth() && current.getUTCDate() === startLocal.getUTCDate()) include = true
+    }
+
+    if (include) {
+      occurrencesFound++
+      if (startUtc >= timeMin && startUtc <= timeMax) {
+        const dateStr = localIso.slice(0, 10)
+        if (!exDates || !exDates.has(dateStr)) {
+          const instEnd = new Date(startUtc.getTime() + durationMs)
+          instances.push({
+            startAt: startUtc.toISOString(),
             endAt: instEnd.toISOString(),
             instanceIdSuffix: `_${dateStr}`,
           })
