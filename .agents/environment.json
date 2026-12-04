@@ -1,0 +1,3 @@
+{
+  "install": "CI=true pnpm install --frozen-lockfile"
+}
