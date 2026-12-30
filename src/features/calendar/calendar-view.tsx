@@ -129,9 +129,10 @@ export function CalendarView({
 
   // ── Scroll state ────────────────────────────────────────────────────────
   const scrollRef = useRef<HTMLDivElement>(null)
-  // In 3-week mode the current week is centered on screen: the "home" scroll
-  // position shows the week before, the current week, and the week after.
-  const homeTopWeek = mode === '3week' ? WEEKS_BEFORE - 1 : WEEKS_BEFORE
+  // The current week is always the top row at the "home" scroll position,
+  // in every mode — 3-week shows this week + the next two, month shows
+  // this week + the next four. No week-before context row.
+  const homeTopWeek = WEEKS_BEFORE
   const [topDayIdx, setTopDayIdx] = useState(homeTopWeek * 7)
   const topDayIdxRef = useRef(homeTopWeek * 7)
   const [isTouchDevice, setIsTouchDevice] = useState(false)
@@ -232,7 +233,7 @@ export function CalendarView({
   }
 
   const handleJumpToToday = () => {
-    const targetWeek = mode === '3week' ? WEEKS_BEFORE - 1 : WEEKS_BEFORE
+    const targetWeek = WEEKS_BEFORE
     const target = targetWeek * 7
     if (mode === 'week') {
       setTopDayIdx(target)

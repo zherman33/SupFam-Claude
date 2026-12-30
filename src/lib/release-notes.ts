@@ -21,6 +21,14 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 'v1.3.3',
+    date: 'Dec 30, 2026',
+    headline: 'This week is always the top week.',
+    notes: [
+      'In the 3-week and month views, the current week now sits at the top instead of second — so what you see first is this week and what’s coming next, not last week.',
+    ],
+  },
+  {
     version: 'v1.3.2',
     date: 'Nov 30, 2026',
     headline: 'Add a trip right from Trips.',
