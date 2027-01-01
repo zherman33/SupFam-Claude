@@ -21,6 +21,14 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 'v1.3.4',
+    date: 'Jan 1, 2027',
+    headline: 'Staying signed in, fixed.',
+    notes: [
+      'The app was writing a usage note every minute, forever — over 111,000 of them piled up until the database slowed down enough that sign-in checks timed out and the kitchen display dropped to the login screen. Old notes are cleaned out, new ones are written every 15 minutes, and anything older than a month is removed automatically.',
+    ],
+  },
+  {
     version: 'v1.3.3',
     date: 'Dec 30, 2026',
     headline: 'This week is always the top week.',

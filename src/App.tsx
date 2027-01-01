@@ -48,8 +48,13 @@ export default function App() {
   )
 
   // ── Product telemetry: session usage (screen time) ──
-  // app_opened brackets the session; app_heartbeat fires once a minute
-  // while the tab is visible; app_closed records session length.
+  // app_opened brackets the session; app_heartbeat fires every
+  // 15 minutes while the tab is visible (tagged interval_minutes so
+  // screen-time math stays right); app_closed records session length.
+  // It was once a minute until 2027-01-01, when 111k heartbeat rows
+  // bloated the database enough that Auth timed out for hours and the
+  // kitchen tablet dropped to the login screen. Rows older than
+  // 30 days are pruned daily (see 20270101000001_heartbeat_retention).
   // The UX dashboard turns heartbeats into per-family screen-time hours
   // and "always-on display" detection (the 24/7 iPad pattern).
   const sessionStartRef = useRef<number | null>(null)
@@ -79,9 +84,9 @@ export default function App() {
     )
     const heartbeatId = window.setInterval(() => {
       if (document.visibilityState === 'visible') {
-        track('app_heartbeat', {}, telemetryIdsRef.current)
+        track('app_heartbeat', { interval_minutes: 15 }, telemetryIdsRef.current)
       }
-    }, 60_000)
+    }, 15 * 60_000)
     window.addEventListener('pagehide', closeSession)
     return () => {
       window.clearInterval(heartbeatId)
